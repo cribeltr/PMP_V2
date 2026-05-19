@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMP HHHA · Sistema de Mantenimiento Preventivo</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#fff; --line:#e3e6eb; --line2:#eef0f3;
+  --text:#1a1d22; --muted:#6a737d; --accent:#0b66c2; --accent-hover:#0a5aa8;
+  --ok:#1f8a3a; --warn:#d97706; --bad:#c0392b; --info:#2563eb;
+  --chip:#eef4fb; --chip-text:#0b4d8c;
+  --slot:#fff7e6; --edit:#fde2eb;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+button{font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);background:#fff;padding:6px 10px;border-radius:6px}
+button:hover{background:#f3f5f8}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover{background:var(--accent-hover)}
+button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+button.ghost{background:transparent;border-color:transparent}
+button.ghost:hover{background:#eef0f3}
+input,select,textarea{font-family:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+textarea{resize:vertical;min-height:60px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.row{display:flex;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+/* Topbar */
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
+.topbar .brand{font-weight:700;color:var(--accent)}
+.topbar .sub{color:var(--muted);font-size:12px}
+.topbar .spacer{flex:1}
+
+/* Tabs */
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);padding:0 10px;gap:2px;position:sticky;top:43px;z-index:40}
+.tab{padding:10px 14px;border:none;background:transparent;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);font-weight:500;position:relative}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .badge-warn{background:var(--bad);color:#fff;border-radius:10px;font-size:10px;padding:1px 5px;margin-left:4px;font-weight:700}
+
+.layout{display:grid;grid-template-columns:1fr 0;transition:grid-template-columns .2s ease}
+.layout.with-ficha{grid-template-columns:1fr 480px}
+.layout.with-ficha-collapsed{grid-template-columns:1fr 36px}
+.main{padding:14px;overflow:auto;min-height:calc(100vh - 90px)}
+.side{border-left:1px solid var(--line);background:#fff;min-height:calc(100vh - 90px);overflow:auto}
+
+/* Panel */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.panel h2{margin:0 0 10px;font-size:15px}
+.panel h3{margin:14px 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+/* KPI cards */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi .val{font-size:24px;font-weight:700;margin-top:4px}
+.kpi.bad .val{color:var(--bad)}
+.kpi.warn .val{color:var(--warn)}
+.kpi.ok .val{color:var(--ok)}
+
+/* Table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line2)}
+th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;background:#fafbfc;position:sticky;top:0}
+tr.row-equipo{cursor:pointer}
+tr.row-equipo:hover{background:#f3f7fc}
+tr.row-equipo.selected{background:#e8f1fb}
+tr.slot{background:var(--slot)}
+.id-cell{font-family:ui-monospace,"SF Mono",monospace;color:#666;font-variant-numeric:tabular-nums;width:55px}
+
+/* Badges */
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;background:var(--chip);color:var(--chip-text);white-space:nowrap}
+.badge.slot{background:#fde6c2;color:#7a4a00}
+.badge.estado-op{background:#dff5e3;color:#0f6a26}
+.badge.estado-no{background:#fde2e2;color:#9a2424}
+.badge.estado-st{background:#fff0d6;color:#8a5300}
+.badge.estado-fs{background:#e0e0e0;color:#444}
+.badge.estado-ba{background:#3b3b3b;color:#fff}
+.badge.folio{background:#dbeafe;color:#1e3a8a}
+.badge.edit{background:var(--edit);color:#86214a}
+.badge.maestro{background:#ede1fb;color:#5b3a8a}
+
+/* Filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filters input,.filters select{width:auto;min-width:120px;flex:1}
+.filters input.search{min-width:200px;flex:2}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:center;justify-content:center}
+.modal{background:#fff;border-radius:10px;padding:20px;max-width:600px;width:90%;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.modal h3{margin-top:0}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.modal .banner{background:var(--edit);padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:12px;color:#86214a}
+
+/* Ficha */
+.ficha-toggle{width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-bottom:1px solid var(--line)}
+.ficha-toggle:hover{background:#f3f5f8}
+.ficha-collapsed-vert{writing-mode:vertical-rl;font-size:11px;color:var(--muted);padding:14px 0;display:block;text-align:center}
+.ficha{padding:14px}
+.ficha-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.ficha-title{font-weight:700;font-size:16px}
+.ficha-sub{font-size:12px;color:var(--muted)}
+.alert-30{background:#fff3cd;border:1px solid #f4cd66;padding:10px;border-radius:6px;margin-bottom:10px}
+.alert-30.red{background:#fde2e2;border-color:#e88}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12px;margin:8px 0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.grilla{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:8px 0}
+.grilla .cel{padding:4px 0;text-align:center;border:1px solid var(--line2);border-radius:4px;font-size:11px;font-weight:600;background:#fafbfc}
+.grilla .cel.curr{outline:2px solid var(--accent)}
+.grilla .cel.X{background:#dbeafe;color:#1e3a8a}
+.grilla .cel.R{background:#fde68a;color:#854d0e}
+.grilla .cel.RA{background:#fecaca;color:#7f1d1d}
+.grilla .cel.PM{background:#bbf7d0;color:#14532d}
+.grilla .cel.empty{color:#bbb}
+
+.hist-row{display:grid;grid-template-columns:80px 70px 1fr 60px;gap:6px;padding:6px 4px;border-bottom:1px solid var(--line2);font-size:12px;align-items:center}
+.hist-row .acts{display:flex;gap:2px;justify-content:flex-end}
+.hist-row .acts button{padding:2px 5px;font-size:11px}
+.timeline-item{padding:6px 4px;border-bottom:1px solid var(--line2);font-size:12px}
+.timeline-item .ts{color:var(--muted);font-size:11px}
+
+/* Print */
+@page{size:letter;margin:0}
+@media print{
+  .topbar,.tabs,.side,.modal-backdrop,.no-print{display:none !important}
+  .main{padding:0}
+  .layout{grid-template-columns:1fr !important}
+  .print-sheet{padding:14mm 12mm;page-break-after:always}
+}
+
+.print-only{display:none}
+@media print{.print-only{display:block}}
+
+.warn-text{color:var(--warn);font-size:12px;margin-top:4px}
+.bad-text{color:var(--bad);font-size:12px;margin-top:4px}
+.toast{position:fixed;bottom:20px;right:20px;background:#1a1d22;color:#fff;padding:10px 16px;border-radius:6px;z-index:200;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+
+.empty{text-align:center;padding:30px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="brand">PMP HHHA</span>
+  <span class="sub">Subdepto. Equipamiento Clínico · Temuco</span>
+  <span class="spacer"></span>
+  <button onclick="cargarMaestro()" title="Cargar archivo maestro Excel">📁 Cargar maestro</button>
+  <button onclick="exportarBackup()">⬇ Backup</button>
+  <button onclick="document.getElementById('inp-import').click()">⬆ Importar</button>
+  <input type="file" id="inp-import" style="display:none" accept=".json" onchange="importarBackup(event)">
+  <input type="file" id="inp-maestro" style="display:none" accept=".xlsx,.xlsm,.xls" onchange="procesarMaestro(event)">
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="dashboard" onclick="cambiarTab('dashboard')">Dashboard</button>
+  <button class="tab" data-tab="inventario" onclick="cambiarTab('inventario')">Inventario</button>
+  <button class="tab" data-tab="reportes" onclick="cambiarTab('reportes')">Reportes</button>
+  <button class="tab" data-tab="pendientes" onclick="cambiarTab('pendientes')">Pendientes</button>
+  <button class="tab" data-tab="imprimir" onclick="cambiarTab('imprimir')">Imprimir terreno</button>
+</div>
+
+<div class="layout" id="layout">
+  <div class="main" id="main"></div>
+  <div class="side" id="side"></div>
+</div>
+
+<div id="modal-host"></div>
+<div id="toast-host"></div>
+
+<script>
+// ========== CONSTANTES ==========
+const TECNICOS_OFICIALES = [
+  'Ricardo Matus Aroca',
+  'Ignacio Berner Bergara',
+  'Matías Soazo Garrido',
+  'Daniel Díaz Neira',
+  'Tito Millapán Riquelme',
+  'Carlos Bahamondes Seguel',
+  'Cristián Beltrán Oviedo',
+  'Cristina Rozas Urrutia',
+  'Macarena Toledo',
+  'Marco Ulloa',
+  'Personal externo'
+];
+
+const CAUSALES = {
+  C1:{grupo:'A',texto:'Imposibilidad de desocupar equipo del paciente por indicación clínica.',estado:'Operativo'},
+  C2:{grupo:'B',texto:'Equipo se encuentra en servicio técnico.',estado:'ServicioTecnico'},
+  C3:{grupo:'B',texto:'Equipo no operativo a la espera de repuestos o accesorios.',estado:'NoOperativo'},
+  C4:{grupo:'B',texto:'Equipo en préstamo a otro Hospital o Institución.',estado:'ServicioTecnico'},
+  C5:{grupo:'A',texto:'No disponibilidad de horas hombre del funcionario de la SEC por alta carga laboral.',estado:null},
+  C6:{grupo:'A',texto:'No disponibilidad de horas hombre del servicio técnico externo.',estado:null},
+  C7:{grupo:'A',texto:'No disponibilidad de funcionario de la SEC por ausencia justificada > 15 días.',estado:null},
+  C8:{grupo:'A',texto:'Contingencia Hospitalaria.',estado:null}
+};
+
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const FAMILIAS_EXTERNAS = ['Ventiladores','M. Anestesia','Máquina de Diálisis'];
+
+// ========== STATE ==========
+let STATE = {
+  equipos: [],
+  pendientes: [],
+  asignacionesMensuales: {},
+  contactos: {},
+  sesion: { archivoCargado: null, fechaCarga: null, version: '1.0-prototipo' }
+};
+
+let UI = {
+  tab: 'dashboard',
+  equipoSel: null,
+  fichaCollapsed: false,
+  filtros: { q:'', familia:'', tecnico:'', estado:'', servicio:'' }
+};
+
+// ========== STORAGE ==========
+const STORAGE_KEYS = ['pmp_equipos','pmp_pendientes','pmp_sesion','pmp_asignaciones','pmp_contactos'];
+
+function guardar(){
+  try {
+    localStorage.setItem('pmp_equipos', JSON.stringify(STATE.equipos));
+    localStorage.setItem('pmp_pendientes', JSON.stringify(STATE.pendientes));
+    localStorage.setItem('pmp_asignaciones', JSON.stringify(STATE.asignacionesMensuales));
+    localStorage.setItem('pmp_contactos', JSON.stringify(STATE.contactos));
+    localStorage.setItem('pmp_sesion', JSON.stringify(STATE.sesion));
+  } catch(e){ console.error('Error guardando:',e); toast('⚠ Error al guardar local'); }
+}
+
+function cargar(){
+  try {
+    const eq = localStorage.getItem('pmp_equipos');
+    if(eq) STATE.equipos = JSON.parse(eq);
+    const pe = localStorage.getItem('pmp_pendientes');
+    if(pe) STATE.pendientes = JSON.parse(pe);
+    const as = localStorage.getItem('pmp_asignaciones');
+    if(as) STATE.asignacionesMensuales = JSON.parse(as);
+    const co = localStorage.getItem('pmp_contactos');
+    if(co) STATE.contactos = JSON.parse(co);
+    const se = localStorage.getItem('pmp_sesion');
+    if(se) STATE.sesion = JSON.parse(se);
+  } catch(e){ console.error('Error cargando:',e); }
+}
+
+// ========== UTILS ==========
+function uuid(){ return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,8) }
+function hoy(){ return new Date().toISOString().slice(0,10) }
+function mesActual(){ return new Date().getMonth()+1 }
+function anioActual(){ return new Date().getFullYear() }
+function esFinDeSemana(fechaIso){ const d=new Date(fechaIso+'T12:00:00').getDay(); return d===0||d===6 }
+function normalizar(s){ return (s||'').toString().trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'') }
+
+function inferirFamilia(nombre){
+  const n = normalizar(nombre);
+  if(n.includes('ventilador')) return 'Ventiladores';
+  if(n.includes('anestesia')) return 'M. Anestesia';
+  if(n.includes('dialisis')||n.includes('hemodial')) return 'Máquina de Diálisis';
+  if(n.includes('dea')||n.includes('desfibril')) return 'Desfibriladores';
+  if(n.includes('incubadora')) return 'Incubadoras';
+  if(n.includes('monitor')||n.includes('oximetr')) return 'Monitores';
+  return '';
+}
+
+function estadoLabel(e){
+  return ({Operativo:'Operativo',NoOperativo:'No Operativo',ServicioTecnico:'Servicio Téc.',FueraDeServicio:'Fuera de Serv.',DeBaja:'De Baja'})[e]||e;
+}
+function estadoClase(e){
+  return ({Operativo:'estado-op',NoOperativo:'estado-no',ServicioTecnico:'estado-st',FueraDeServicio:'estado-fs',DeBaja:'estado-ba'})[e]||'';
+}
+
+function toast(msg, ms=2800){
+  const host = document.getElementById('toast-host');
+  const el = document.createElement('div');
+  el.className='toast';
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(()=>el.remove(), ms);
+}
+
+function modal(html, opts={}){
+  const host = document.getElementById('modal-host');
+  host.innerHTML = `<div class="modal-backdrop" onclick="${opts.dismiss===false?'':'cerrarModal(event)'}"><div class="modal" onclick="event.stopPropagation()">${html}</div></div>`;
+}
+function cerrarModal(ev){
+  if(ev && ev.target.closest('.modal') && !ev.target.classList.contains('modal-backdrop')) return;
+  document.getElementById('modal-host').innerHTML='';
+}
+
+// ========== ALERTA 30 DÍAS ==========
+function alertaTreinta(equipo){
+  // Última causal grupo A registrada SIN acción posterior cualquiera
+  if(!equipo.historial || !equipo.historial.length) return null;
+  const ord = [...equipo.historial].sort((a,b)=> (a.fecha||'').localeCompare(b.fecha||''));
+  // Buscar última causal grupo A
+  let lastGA = null;
+  for(const r of ord){
+    if(r.resultado && r.resultado.startsWith('C') && CAUSALES[r.resultado]?.grupo==='A'){
+      lastGA = r;
+    } else if(r.resultado === 'SI' || r.resultado === 'FS' || r.resultado === 'BAJA' || (r.resultado && r.resultado.startsWith('C'))) {
+      // cualquier acción posterior cierra la alerta (R3 v27)
+      lastGA = null;
+    }
+  }
+  if(!lastGA) return null;
+  // 30 días desde el último día del mes programado
+  const mes = lastGA.mes || mesActual();
+  const anio = lastGA.anio || anioActual();
+  const ultimoDiaMes = new Date(anio, mes, 0);
+  const limite = new Date(ultimoDiaMes); limite.setDate(limite.getDate()+30);
+  const hoyD = new Date();
+  const dias = Math.floor((limite - hoyD)/86400000);
+  return { causal:lastGA.resultado, mes, anio, dias, vencida:dias<0 };
+}
+
+// ========== RESPONSABLE DEL MES ==========
+function responsableMes(equipo, mes=null, anio=null){
+  const m = mes || mesActual();
+  const a = anio || anioActual();
+  const key = `${a}-${m}`;
+  const asig = STATE.asignacionesMensuales[key];
+  if(!asig) return null;
+  return asig[equipo.serie] || asig[equipo.inventario] || null;
+}
+
+// ========== RENDER PRINCIPAL ==========
+function render(){
+  renderTabs();
+  const main = document.getElementById('main');
+  if(UI.tab==='dashboard') main.innerHTML = viewDashboard();
+  else if(UI.tab==='inventario') main.innerHTML = viewInventario();
+  else if(UI.tab==='reportes') main.innerHTML = viewReportes();
+  else if(UI.tab==='pendientes') main.innerHTML = viewPendientes();
+  else if(UI.tab==='imprimir') main.innerHTML = viewImprimir();
+  renderSide();
+}
+
+function renderTabs(){
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.tab===UI.tab);
+  });
+  const urgentes = contarUrgentes();
+  const tDash = document.querySelector('.tab[data-tab="dashboard"]');
+  tDash.innerHTML = 'Dashboard' + (urgentes? ` <span class="badge-warn">⚠${urgentes}</span>`:'');
+}
+
+function contarUrgentes(){
+  let n=0;
+  for(const eq of STATE.equipos){
+    if(eq.esSlot) continue;
+    const al = alertaTreinta(eq);
+    if(al && al.vencida) n++;
+    if(eq.estado==='NoOperativo') n++;
+  }
+  return n;
+}
+
+function cambiarTab(t){ UI.tab=t; render(); }
+
+// ========== DASHBOARD ==========
+function viewDashboard(){
+  const activos = STATE.equipos.filter(e=>!e.esSlot && e.estado!=='DeBaja');
+  const m = mesActual(), a = anioActual();
+  let mpsMes = 0, pendMes = 0;
+  for(const eq of activos){
+    for(const r of (eq.historial||[])){
+      if(r.mes===m && (r.anio===a||!r.anio) && r.resultado==='SI') mpsMes++;
+    }
+    if(eq.grilla && eq.grilla[m]==='X'){
+      const ejec = (eq.historial||[]).some(r=>r.mes===m && (r.anio===a||!r.anio) && r.resultado);
+      if(!ejec) pendMes++;
+    }
+  }
+  const enST = activos.filter(e=>e.estado==='ServicioTecnico').length;
+  const noOp = activos.filter(e=>e.estado==='NoOperativo').length;
+  const pendAbiertos = (STATE.pendientes||[]).filter(p=>p.estado!=='Cerrado').length;
+
+  // Carga por técnico (mes actual)
+  const carga = {};
+  const key = `${a}-${m}`;
+  const asig = STATE.asignacionesMensuales[key]||{};
+  for(const tec of TECNICOS_OFICIALES) carga[tec]=0;
+  for(const [k,v] of Object.entries(asig)) carga[v]=(carga[v]||0)+1;
+
+  return `
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Equipos activos</div><div class="val">${activos.length}</div></div>
+      <div class="kpi ok"><div class="lbl">MPs ejecutadas ${MESES[m-1]}</div><div class="val">${mpsMes}</div></div>
+      <div class="kpi warn"><div class="lbl">Pendientes mes</div><div class="val">${pendMes}</div></div>
+      <div class="kpi"><div class="lbl">En servicio téc.</div><div class="val">${enST}</div></div>
+      <div class="kpi bad"><div class="lbl">No Operativos</div><div class="val">${noOp}</div></div>
+      <div class="kpi"><div class="lbl">Pendientes abiertos</div><div class="val">${pendAbiertos}</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Carga del mes por técnico · ${MESES[m-1]} ${a}</h2>
+      ${Object.keys(asig).length===0
+        ? '<p class="empty">Sin asignación cargada para este mes. Cargá un archivo Excel mensual de asignación.</p>'
+        : '<table><thead><tr><th>Técnico</th><th>Equipos asignados</th></tr></thead><tbody>'
+          + TECNICOS_OFICIALES.filter(t=>carga[t]>0).map(t=>`<tr><td>${t}</td><td>${carga[t]}</td></tr>`).join('')
+          + '</tbody></table>'
+      }
+    </div>
+
+    <div class="panel">
+      <h2>Estado del parque</h2>
+      ${STATE.equipos.length===0
+        ? `<p class="empty">No hay equipos cargados todavía.<br><br><button class="primary" onclick="cargarMaestro()">📁 Cargar archivo maestro Excel</button><br><br>O <button onclick="cargarDemo()">Cargar datos demo</button> para probar.</p>`
+        : `<p>${STATE.equipos.length} filas cargadas (${STATE.equipos.filter(e=>e.esSlot).length} slots disponibles).</p>`
+      }
+    </div>
+  `;
+}
+
+// ========== INVENTARIO ==========
+function viewInventario(){
+  const f = UI.filtros;
+  const familias = [...new Set(STATE.equipos.map(e=>e.fam).filter(Boolean))].sort();
+  const servicios = [...new Set(STATE.equipos.map(e=>e.servicio).filter(Boolean))].sort();
+  return `
+    <div class="panel">
+      <h2>Inventario · ${STATE.equipos.length} filas</h2>
+      <div class="filters">
+        <input class="search" placeholder="Buscar por serie, inventario, nombre, marca, modelo, servicio..." value="${f.q}" oninput="UI.filtros.q=this.value;renderTabla()">
+        <select onchange="UI.filtros.familia=this.value;renderTabla()">
+          <option value="">Familia</option>
+          ${familias.map(x=>`<option value="${x}" ${f.familia===x?'selected':''}>${x}</option>`).join('')}
+        </select>
+        <select onchange="UI.filtros.estado=this.value;renderTabla()">
+          <option value="">Estado</option>
+          ${['Operativo','NoOperativo','ServicioTecnico','FueraDeServicio','DeBaja'].map(x=>`<option value="${x}" ${f.estado===x?'selected':''}>${estadoLabel(x)}</option>`).join('')}
+        </select>
+        <select onchange="UI.filtros.servicio=this.value;renderTabla()">
+          <option value="">Servicio</option>
+          ${servicios.map(x=>`<option value="${x}" ${f.servicio===x?'selected':''}>${x}</option>`).join('')}
+        </select>
+      </div>
+      <div id="tabla-host">${tablaInventario()}</div>
+    </div>
+  `;
+}
+
+function renderTabla(){
+  const h = document.getElementById('tabla-host');
+  if(h) h.innerHTML = tablaInventario();
+}
+
+function filtrarEquipos(){
+  const f = UI.filtros;
+  const q = normalizar(f.q);
+  return STATE.equipos.filter(e=>{
+    if(f.familia && e.fam !== f.familia) return false;
+    if(f.estado && e.estado !== f.estado) return false;
+    if(f.servicio && e.servicio !== f.servicio) return false;
+    if(!q) return true;
+    const hay = [e.serie,e.inventario,e.nombre,e.marca,e.modelo,e.servicio,e.ubicacion,e.id]
+      .map(normalizar).join(' ');
+    return hay.includes(q);
+  });
+}
+
+function tablaInventario(){
+  const eqs = filtrarEquipos();
+  if(eqs.length===0) return '<p class="empty">No hay equipos que coincidan.</p>';
+  const m = mesActual();
+  return `<table>
+    <thead><tr>
+      <th>ID</th><th>Serie</th><th>Inv.</th><th>Equipo</th>
+      <th>Familia</th><th>Servicio</th><th>${MESES[m-1]}</th><th>Estado</th>
+    </tr></thead>
+    <tbody>${eqs.slice(0,500).map((e,i)=>{
+      const sel = UI.equipoSel===e.uuid;
+      const al = alertaTreinta(e);
+      const codMes = e.grilla?.[m]||'';
+      return `<tr class="row-equipo ${sel?'selected':''} ${e.esSlot?'slot':''}" onclick="selEquipo('${e.uuid}')">
+        <td class="id-cell">${e.id||''}</td>
+        <td>${e.serie||''}</td>
+        <td>${e.inventario||''}</td>
+        <td>${e.nombre||''} ${e.esSlot?'<span class="badge slot">Disponible</span>':''} ${al&&al.vencida?'<span class="badge" style="background:#fde2e2;color:#9a2424">⚠30d</span>':''}</td>
+        <td>${e.fam||'<em style="color:#bbb">—</em>'}</td>
+        <td>${e.servicio||''}</td>
+        <td>${codMes?`<span class="badge">${codMes}</span>`:'<span style="color:#bbb">—</span>'}</td>
+        <td>${e.estado?`<span class="badge ${estadoClase(e.estado)}">${estadoLabel(e.estado)}</span>`:''}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>
+  ${eqs.length>500?`<p class="empty">Mostrando primeros 500 de ${eqs.length}. Refiná los filtros para ver el resto.</p>`:''}`;
+}
+
+function selEquipo(uuid){
+  UI.equipoSel = uuid;
+  UI.fichaCollapsed = false;
+  document.getElementById('layout').className = 'layout with-ficha';
+  render();
+}
+
+// ========== FICHA 360° ==========
+function renderSide(){
+  const side = document.getElementById('side');
+  if(!UI.equipoSel){
+    document.getElementById('layout').className = 'layout';
+    side.innerHTML = '';
+    return;
+  }
+  const eq = STATE.equipos.find(e=>e.uuid===UI.equipoSel);
+  if(!eq){ UI.equipoSel=null; renderSide(); return; }
+  if(UI.fichaCollapsed){
+    document.getElementById('layout').className = 'layout with-ficha-collapsed';
+    side.innerHTML = `<div class="ficha-toggle" onclick="toggleFicha()" title="Expandir">»</div>
+      <div class="ficha-collapsed-vert">${eq.nombre||'Equipo'} · ${eq.serie||eq.inventario||''}</div>`;
+    return;
+  }
+  document.getElementById('layout').className = 'layout with-ficha';
+  side.innerHTML = fichaHTML(eq);
+}
+
+function toggleFicha(){ UI.fichaCollapsed=!UI.fichaCollapsed; renderSide(); }
+function cerrarFicha(){ UI.equipoSel=null; renderSide(); }
+
+function fichaHTML(eq){
+  const al = alertaTreinta(eq);
+  const resp = responsableMes(eq);
+  const m = mesActual();
+  const correctivosAbiertos = (eq.correctivos||[]).filter(c=>c.abierto);
+
+  return `
+    <div class="ficha">
+      <div class="ficha-header">
+        <div>
+          <div class="ficha-title">${eq.nombre||'(sin nombre)'}</div>
+          <div class="ficha-sub">Serie: ${eq.serie||'—'} · Inv.: ${eq.inventario||'—'} · ID: ${eq.id||'—'}</div>
+          <div style="margin-top:6px">
+            ${eq.estado?`<span class="badge ${estadoClase(eq.estado)}">${estadoLabel(eq.estado)}</span>`:''}
+            ${eq.fam?`<span class="badge">${eq.fam}</span>`:''}
+            ${eq.esSlot?`<span class="badge slot">Slot Disponible</span>`:''}
+          </div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="ghost" onclick="toggleFicha()" title="Colapsar">«</button>
+          <button class="ghost" onclick="cerrarFicha()" title="Cerrar">✕</button>
+        </div>
+      </div>
+
+      ${al?`<div class="alert-30 ${al.vencida?'red':''}">
+        <strong>${al.vencida?'⚠ Vencido':'⏳ Cuenta regresiva'}</strong> ·
+        Causal ${al.causal} en ${MESES[al.mes-1]} ${al.anio}.
+        ${al.vencida?`Vencido hace ${-al.dias} días.`:`Quedan ${al.dias} días antes del retiro por seguridad.`}
+        <div style="margin-top:6px"><button onclick="pasarAFS('${eq.uuid}')">Pasar a Fuera de Servicio</button></div>
+      </div>`:''}
+
+      ${resp?`<div class="panel" style="margin-bottom:10px;padding:10px"><strong>Responsable este mes:</strong> ${resp}</div>`:''}
+
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
+        ${eq.esSlot
+          ? `<button class="primary" onclick="promoverSlot('${eq.uuid}')">➕ Promover a equipo activo</button>`
+          : `<button class="primary" onclick="abrirModalMP('${eq.uuid}')">➕ Registrar MP</button>`
+        }
+        <button onclick="abrirModalSolicitud('${eq.uuid}')">📄 Nueva Solicitud</button>
+        <button onclick="abrirModalPendiente('${eq.uuid}')">📌 Nuevo pendiente</button>
+      </div>
+
+      <h3>Datos técnicos</h3>
+      <dl class="kv">
+        <dt>Marca</dt><dd>${eq.marca||'—'}</dd>
+        <dt>Modelo</dt><dd>${eq.modelo||'—'}</dd>
+        <dt>Servicio</dt><dd>${eq.servicio||'—'}</dd>
+        <dt>Ubicación</dt><dd>${eq.ubicacion||'—'}</dd>
+        <dt>Año</dt><dd>${eq.anio||'—'}</dd>
+        <dt>Carpeta</dt><dd>${eq.carpeta||'—'}</dd>
+        <dt>Frecuencia</dt><dd>${eq.frecuencia||'Semestral'}</dd>
+      </dl>
+
+      <h3>Grilla anual ${anioActual()}</h3>
+      <div class="grilla">
+        ${MESES.map((mn,i)=>{
+          const cod = eq.grilla?.[i+1]||'';
+          return `<div class="cel ${i+1===m?'curr':''} ${cod||'empty'}" title="${mn}">${mn}<br>${cod||'—'}</div>`;
+        }).join('')}
+      </div>
+
+      <h3>Historial (${(eq.historial||[]).length})</h3>
+      ${(eq.historial||[]).length===0
+        ? '<p class="empty">Sin registros aún.</p>'
+        : `<div>${[...(eq.historial||[])].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map((r,idx)=>{
+            const realIdx = eq.historial.indexOf(r);
+            return `<div class="hist-row">
+              <div>${r.fecha||'—'}</div>
+              <div><span class="badge">${r.resultado||'?'}</span></div>
+              <div>
+                ${r.ejecutor?`<strong>${r.ejecutor}</strong>`:''}
+                ${r.fuente==='maestro'?'<span class="badge maestro">📥 maestro</span>':''}
+                ${r.editadoEn?'<span class="badge edit">✏ editado</span>':''}
+                ${r.folioSigem?`<span class="badge folio">📄 ${r.folioSigem}</span>`:''}
+                ${r.obs?`<div style="font-size:11px;color:var(--muted)">${r.obs}</div>`:''}
+              </div>
+              <div class="acts">
+                <button class="ghost" onclick="editarRegistro('${eq.uuid}',${realIdx})" title="Editar">✏</button>
+                <button class="ghost" onclick="eliminarRegistro('${eq.uuid}',${realIdx})" title="Eliminar">🗑</button>
+              </div>
+            </div>`;
+          }).join('')}</div>`
+      }
+
+      ${correctivosAbiertos.length>0?`
+        <h3>Ciclos correctivos abiertos (${correctivosAbiertos.length})</h3>
+        ${correctivosAbiertos.map(c=>`
+          <div class="panel" style="padding:10px;margin-bottom:8px">
+            <strong>${c.ruta||'Ruta A'}</strong> · Eslabón actual: <span class="badge">${c.eslabonActual}</span>
+            ${c.solicitud?.folioSigem?`<span class="badge folio">📄 ${c.solicitud.folioSigem}</span>`:''}
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">${c.solicitud?.descripcion||''}</div>
+            <div style="margin-top:6px"><button onclick="avanzarCorrectivo('${eq.uuid}','${c.uuid}')">Avanzar eslabón →</button></div>
+          </div>
+        `).join('')}
+      `:''}
+
+      <h3>Timeline</h3>
+      ${(eq.eventos||[]).length===0
+        ? '<p class="empty">Sin eventos.</p>'
+        : [...eq.eventos].sort((a,b)=>(b.ts||'').localeCompare(a.ts||'')).slice(0,20).map(ev=>`
+          <div class="timeline-item">
+            <span class="ts">${(ev.ts||'').slice(0,16).replace('T',' ')}</span>
+            ${ev.folio?`<span class="badge folio">📄 ${ev.folio}</span>`:''}
+            <strong>${ev.tipo}</strong>
+            ${ev.desc?`· ${ev.desc}`:''}
+            ${ev.responsable?`<div style="font-size:11px;color:var(--muted)">${ev.responsable}</div>`:''}
+          </div>
+        `).join('')
+      }
+    </div>
+  `;
+}
+
+// ========== MODAL MP ==========
+function abrirModalMP(eqUuid, editIdx=null){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  if(!eq) return;
+  const editing = editIdx !== null;
+  const reg = editing ? eq.historial[editIdx] : null;
+  const respMes = responsableMes(eq);
+  const fecha = reg?.fecha || hoy();
+  const mes = reg?.mes || mesActual();
+  const anio = reg?.anio || anioActual();
+  const ejecutor = reg?.ejecutor || respMes || TECNICOS_OFICIALES[0];
+  const resultado = reg?.resultado || 'SI';
+  const obs = reg?.obs || '';
+
+  modal(`
+    ${editing?`<div class="banner">Editando registro existente · Original: ${reg.resultado} · ${reg.fecha} · ${reg.ejecutor||'(sin ejecutor)'}</div>`:''}
+    <h3>${editing?'Editar registro':'Registrar MP'} · ${eq.nombre}</h3>
+    <div class="grid2">
+      <div><label>Fecha de ejecución</label><input type="date" id="mp-fecha" value="${fecha}" onchange="validarFecha()"></div>
+      <div><label>Mes contable</label>
+        <select id="mp-mes">${MESES.map((mn,i)=>`<option value="${i+1}" ${i+1==mes?'selected':''}>${mn}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div id="warn-fecha"></div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>Resultado</label>
+        <select id="mp-resultado" onchange="onResultadoChange()">
+          <option value="SI" ${resultado==='SI'?'selected':''}>SI — Ejecutada</option>
+          ${Object.entries(CAUSALES).map(([c,v])=>`<option value="${c}" ${resultado===c?'selected':''}>${c} — ${v.texto.slice(0,40)}...</option>`).join('')}
+          <option value="FS" ${resultado==='FS'?'selected':''}>FS — Fuera de Servicio</option>
+          <option value="BAJA" ${resultado==='BAJA'?'selected':''}>BAJA — Definitiva</option>
+        </select>
+      </div>
+      <div><label>Ejecutor</label>
+        <select id="mp-ejecutor">
+          ${TECNICOS_OFICIALES.map(t=>`<option ${t===ejecutor?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div id="mp-estado-final" style="margin-top:8px;display:${resultado==='SI'?'block':'none'}">
+      <label>Estado final del equipo (R10: solo se pregunta cuando SI)</label>
+      <select id="mp-estadoFinal">
+        <option value="Operativo" ${reg?.estadoFinal==='Operativo'?'selected':''}>Operativo</option>
+        <option value="NoOperativo" ${reg?.estadoFinal==='NoOperativo'?'selected':''}>No Operativo (requiere reparación)</option>
+      </select>
+    </div>
+    <div id="mp-tipo-baja" style="margin-top:8px;display:${resultado==='BAJA'?'block':'none'}">
+      <label>Tipo de baja</label>
+      <select id="mp-tipoBaja">
+        <option value="Administrativa">Administrativa</option>
+        <option value="Tecnica">Técnica</option>
+      </select>
+    </div>
+    <div style="margin-top:8px"><label>Observaciones</label><textarea id="mp-obs">${obs}</textarea></div>
+    <div id="warn-mes"></div>
+    <div class="modal-actions">
+      <button onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" onclick="${editing?`guardarEdicionMP('${eqUuid}',${editIdx})`:`guardarMP('${eqUuid}')`}">${editing?'Guardar cambios':'Registrar'}</button>
+    </div>
+  `);
+  validarFecha();
+  validarMes(eq);
+}
+
+function onResultadoChange(){
+  const r = document.getElementById('mp-resultado').value;
+  document.getElementById('mp-estado-final').style.display = r==='SI' ? 'block' : 'none';
+  document.getElementById('mp-tipo-baja').style.display = r==='BAJA' ? 'block' : 'none';
+}
+
+function validarFecha(){
+  const f = document.getElementById('mp-fecha').value;
+  const w = document.getElementById('warn-fecha');
+  if(f && esFinDeSemana(f)) w.innerHTML='<div class="warn-text">⚠ La fecha cae en fin de semana (avisa, no bloquea — R6)</div>';
+  else w.innerHTML='';
+}
+
+function validarMes(eq){
+  const m = parseInt(document.getElementById('mp-mes').value);
+  const w = document.getElementById('warn-mes');
+  const cod = eq.grilla?.[m];
+  // R1: advertencia no bloqueante
+  if(!cod){
+    w.innerHTML = `<div class="warn-text">⚠ En ${eq.nombre} no hay mantención programada para ${MESES[m-1]} ${anioActual()}. Podés registrar igual.</div>`;
+  } else {
+    w.innerHTML = '';
+  }
+}
+
+function guardarMP(eqUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const fecha = document.getElementById('mp-fecha').value;
+  const mes = parseInt(document.getElementById('mp-mes').value);
+  const resultado = document.getElementById('mp-resultado').value;
+  const ejecutor = document.getElementById('mp-ejecutor').value;
+  const obs = document.getElementById('mp-obs').value;
+  let estadoFinal = null;
+  let tipoBaja = null;
+  if(resultado==='SI') estadoFinal = document.getElementById('mp-estadoFinal').value;
+  if(resultado==='BAJA') tipoBaja = document.getElementById('mp-tipoBaja').value;
+
+  if(!fecha){ alert('Falta la fecha'); return; }
+
+  const reg = {
+    uuid: uuid(),
+    fecha, mes, anio: anioActual(), resultado, ejecutor, obs,
+    estadoFinal, tipoBaja,
+    ejecutorAsignado: responsableMes(eq),
+    ts: new Date().toISOString()
+  };
+  eq.historial = eq.historial || [];
+  eq.historial.push(reg);
+
+  // Aplicar consecuencias de estado (R10)
+  if(resultado==='SI' && estadoFinal){
+    cambiarEstado(eq, estadoFinal);
+  } else if(CAUSALES[resultado]){
+    if(CAUSALES[resultado].estado) cambiarEstado(eq, CAUSALES[resultado].estado);
+    // R2: marcar R en mes siguiente si está vacío
+    eq.grilla = eq.grilla || {};
+    const ms = mes===12?1:mes+1;
+    if(!eq.grilla[ms]) eq.grilla[ms] = 'R';
+  } else if(resultado==='FS'){
+    cambiarEstado(eq, 'FueraDeServicio');
+  } else if(resultado==='BAJA'){
+    cambiarEstado(eq, 'DeBaja');
+  }
+
+  evento(eq, resultado==='SI'?'MP ejecutada':`Causal ${resultado}`, `${MESES[mes-1]} · ${ejecutor} ${obs?'· '+obs:''}`, ejecutor);
+
+  guardar(); cerrarModal(); renderSide(); render();
+  toast(`✓ ${resultado} registrado en ${MESES[mes-1]}`);
+
+  // R12: si C2/C3 o SI+NoOperativo, abrir Solicitud de Trabajo
+  if(resultado==='C2' || resultado==='C3' || (resultado==='SI' && estadoFinal==='NoOperativo')){
+    setTimeout(()=>abrirFlujoSolicitud(eq.uuid, reg.uuid), 250);
+  }
+}
+
+function guardarEdicionMP(eqUuid, idx){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const reg = eq.historial[idx];
+  const cambios = [];
+  const cap = (campo, nuevo, viejo)=>{
+    if(nuevo !== viejo){ cambios.push({campo,antes:viejo,despues:nuevo}); }
+  };
+  const fecha = document.getElementById('mp-fecha').value;
+  const mes = parseInt(document.getElementById('mp-mes').value);
+  const resultado = document.getElementById('mp-resultado').value;
+  const ejecutor = document.getElementById('mp-ejecutor').value;
+  const obs = document.getElementById('mp-obs').value;
+  let estadoFinal = reg.estadoFinal;
+  if(resultado==='SI') estadoFinal = document.getElementById('mp-estadoFinal').value;
+
+  cap('fecha',fecha,reg.fecha); cap('mes',mes,reg.mes); cap('resultado',resultado,reg.resultado);
+  cap('ejecutor',ejecutor,reg.ejecutor); cap('obs',obs,reg.obs);
+
+  if(cambios.length===0){ cerrarModal(); return; }
+
+  // R11: advertir si tiene implicancias
+  const cambioCausal = reg.resultado !== resultado;
+  if(cambioCausal){
+    if(!confirm('⚠ Estás cambiando el tipo de resultado. La grilla, estado y correctivos NO se modifican automáticamente. ¿Continuar?')) return;
+  }
+
+  reg.fecha=fecha; reg.mes=mes; reg.resultado=resultado;
+  reg.ejecutor=ejecutor; reg.obs=obs; reg.estadoFinal=estadoFinal;
+  reg.editadoEn = new Date().toISOString();
+  reg.cambiosEditados = reg.cambiosEditados || [];
+  reg.cambiosEditados.push({ts: reg.editadoEn, cambios});
+
+  evento(eq, 'Edición de registro', `${cambios.map(c=>c.campo).join(', ')} modificado(s)`, null);
+
+  guardar(); cerrarModal(); renderSide();
+  toast(`✓ Registro editado (${cambios.length} campo${cambios.length>1?'s':''})`);
+}
+
+function editarRegistro(eqUuid, idx){
+  abrirModalMP(eqUuid, idx);
+}
+
+function eliminarRegistro(eqUuid, idx){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const reg = eq.historial[idx];
+  if(!confirm(`¿Eliminar este registro?\n${reg.fecha} · ${reg.resultado} · ${reg.ejecutor||''}`)) return;
+  if(!confirm('Confirmación adicional: la eliminación queda auditada pero NO se puede deshacer. ¿Eliminar definitivamente?')) return;
+  evento(eq, 'Eliminación de registro', `${reg.fecha} · ${reg.resultado}`, null);
+  eq.historial.splice(idx,1);
+  guardar(); renderSide();
+  toast('Registro eliminado');
+}
+
+function cambiarEstado(eq, nuevo){
+  if(eq.estado === nuevo) return;
+  eq.estado = nuevo;
+  eq.estadoDesde = new Date().toISOString();
+}
+
+function evento(eq, tipo, desc, responsable, extra={}){
+  eq.eventos = eq.eventos || [];
+  eq.eventos.push({ ts:new Date().toISOString(), tipo, desc, responsable, ...extra });
+}
+
+function pasarAFS(eqUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  if(!confirm(`¿Retirar ${eq.nombre} por seguridad (Fuera de Servicio)? Esto se registra como acción manual del usuario.`)) return;
+  cambiarEstado(eq, 'FueraDeServicio');
+  eq.historial = eq.historial || [];
+  eq.historial.push({ uuid:uuid(), fecha:hoy(), mes:mesActual(), anio:anioActual(), resultado:'FS', ejecutor:'(retiro manual)', obs:'Retiro por seguridad tras vencimiento 30 días', ts:new Date().toISOString() });
+  evento(eq, 'Retiro por seguridad (FS)', 'Acción manual del usuario tras alerta 30 días', null);
+  guardar(); renderSide(); render();
+  toast('✓ Equipo retirado a Fuera de Servicio');
+}
+
+// ========== SOLICITUD DE TRABAJO (R12) ==========
+function abrirFlujoSolicitud(eqUuid, regUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const abiertos = (eq.correctivos||[]).filter(c=>c.abierto);
+  const sinAbiertos = abiertos.length===0;
+  modal(`
+    <h3>Solicitud de Trabajo · ${eq.nombre}</h3>
+    <p style="font-size:13px;color:var(--muted)">Tras este registro, ¿qué hacer con el folio SIGEM? (R12: NO se crea correctivo automático)</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${abiertos.map(c=>`
+        <label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);padding:8px;border-radius:6px">
+          <input type="radio" name="sol-opt" value="vincular-${c.uuid}">
+          <div>
+            <strong>Vincular a solicitud existente</strong>
+            <div style="font-size:12px">📄 ${c.solicitud?.folioSigem||'(sin folio)'} · Eslabón: ${c.eslabonActual} · ${c.solicitud?.fecha||''}</div>
+          </div>
+        </label>
+      `).join('')}
+      <label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);padding:8px;border-radius:6px">
+        <input type="radio" name="sol-opt" value="nuevo" ${sinAbiertos?'checked':''}>
+        <div style="flex:1">
+          <strong>Crear nueva solicitud</strong>
+          <div class="grid2" style="margin-top:6px">
+            <div><label>Folio SIGEM *</label><input id="sol-folio" placeholder="ej: 12345"></div>
+            <div><label>Fecha *</label><input type="date" id="sol-fecha" value="${hoy()}"></div>
+          </div>
+          <div><label>Responsable *</label>
+            <select id="sol-resp">${TECNICOS_OFICIALES.map(t=>`<option>${t}</option>`).join('')}</select>
+          </div>
+          <div><label>Descripción del trabajo *</label><textarea id="sol-desc" placeholder="Síntomas, ubicación, urgencia..."></textarea></div>
+        </div>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);padding:8px;border-radius:6px">
+        <input type="radio" name="sol-opt" value="solo-causal">
+        <div><strong>Solo registrar la causal</strong><div style="font-size:12px;color:var(--muted)">No abrir solicitud de trabajo todavía.</div></div>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" onclick="confirmarSolicitud('${eqUuid}','${regUuid}')">Confirmar</button>
+    </div>
+  `);
+}
+
+function confirmarSolicitud(eqUuid, regUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const opt = document.querySelector('input[name="sol-opt"]:checked');
+  if(!opt){ alert('Elegí una opción'); return; }
+  const val = opt.value;
+  const reg = (eq.historial||[]).find(r=>r.uuid===regUuid);
+
+  if(val.startsWith('vincular-')){
+    const cUuid = val.slice('vincular-'.length);
+    const c = eq.correctivos.find(x=>x.uuid===cUuid);
+    if(reg) reg.correctivoUuid = cUuid; reg.folioSigem = c.solicitud?.folioSigem;
+    evento(eq, 'Vínculo a solicitud existente', `Folio ${c.solicitud?.folioSigem||'(s/f)'}`, null, {folio:c.solicitud?.folioSigem, correctivoUuid:cUuid});
+  } else if(val==='nuevo'){
+    const folio = document.getElementById('sol-folio').value.trim();
+    const fecha = document.getElementById('sol-fecha').value;
+    const responsable = document.getElementById('sol-resp').value;
+    const desc = document.getElementById('sol-desc').value.trim();
+    if(!folio||!fecha||!responsable||!desc){ alert('Folio, Fecha, Responsable y Descripción son obligatorios'); return; }
+    const c = {
+      uuid: uuid(), abierto:true, eslabonActual:'Solicitud', ruta:'A',
+      solicitud:{ folioSigem:folio, fecha, responsable, descripcion:desc },
+      diagnostico:null, compra:null, envio:null, recepcion:null, reparacion:null
+    };
+    eq.correctivos = eq.correctivos || [];
+    eq.correctivos.push(c);
+    if(reg){ reg.correctivoUuid = c.uuid; reg.folioSigem = folio; }
+    evento(eq, 'Nueva Solicitud de Trabajo', desc, responsable, {folio, correctivoUuid:c.uuid});
+  } else {
+    evento(eq, 'Causal registrada sin solicitud', '', null);
+  }
+
+  guardar(); cerrarModal(); renderSide();
+  toast('✓ Solicitud procesada');
+}
+
+function abrirModalSolicitud(eqUuid){
+  abrirFlujoSolicitud(eqUuid, null);
+}
+
+function avanzarCorrectivo(eqUuid, cUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const c = eq.correctivos.find(x=>x.uuid===cUuid);
+  const flujos = {
+    'Solicitud':'Diagnóstico',
+    'Diagnóstico':'Reparación',
+    'Reparación':'Cerrado'
+  };
+  const sig = flujos[c.eslabonActual] || 'Cerrado';
+  c.eslabonActual = sig;
+  if(sig==='Cerrado'){
+    c.abierto = false;
+    cambiarEstado(eq, 'Operativo');
+    evento(eq, 'Correctivo cerrado', `Folio ${c.solicitud?.folioSigem||''}`, null, {folio:c.solicitud?.folioSigem});
+  } else {
+    evento(eq, `Avance a ${sig}`, '', null, {folio:c.solicitud?.folioSigem});
+  }
+  guardar(); renderSide();
+  toast(`Eslabón → ${sig}`);
+}
+
+// ========== PROMOVER SLOT ==========
+function promoverSlot(eqUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  modal(`
+    <h3>Promover slot a equipo activo · Carpeta ${eq.carpeta||'(sin)'}</h3>
+    <div class="grid2">
+      <div><label>Nombre / Equipo</label><input id="prom-nombre"></div>
+      <div><label>Familia</label>
+        <select id="prom-fam">
+          <option>Monitores</option><option>Ventiladores</option><option>Desfibriladores</option>
+          <option>Máquina de Diálisis</option><option>M. Anestesia</option><option>Incubadoras</option>
+        </select>
+      </div>
+      <div><label>Serie</label><input id="prom-serie"></div>
+      <div><label>Inventario</label><input id="prom-inv"></div>
+      <div><label>Marca</label><input id="prom-marca"></div>
+      <div><label>Modelo</label><input id="prom-modelo"></div>
+      <div><label>Servicio</label><input id="prom-servicio"></div>
+      <div><label>Ubicación</label><input id="prom-ubic"></div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" onclick="confirmarPromocion('${eqUuid}')">Promover</button>
+    </div>
+  `);
+}
+
+function confirmarPromocion(eqUuid){
+  const eq = STATE.equipos.find(e=>e.uuid===eqUuid);
+  const get = id => document.getElementById(id).value.trim();
+  if(!get('prom-nombre')||!get('prom-serie')){ alert('Nombre y Serie son obligatorios'); return; }
+  eq.nombre = get('prom-nombre');
+  eq.fam = get('prom-fam');
+  eq.serie = get('prom-serie');
+  eq.inventario = get('prom-inv');
+  eq.marca = get('prom-marca');
+  eq.modelo = get('prom-modelo');
+  eq.servicio = get('prom-servicio');
+  eq.ubicacion = get('prom-ubic');
+  eq.esSlot = false;
+  eq.estado = 'Operativo';
+  eq.estadoDesde = new Date().toISOString();
+  const m = mesActual();
+  eq.grilla = eq.grilla || {};
+  eq.grilla[m] = 'PM';
+  eq.historial = eq.historial || [];
+  eq.historial.push({ uuid:uuid(), fecha:hoy(), mes:m, anio:anioActual(), resultado:'PM', ejecutor:'(alta)', obs:'Puesta en marcha', ts:new Date().toISOString() });
+  evento(eq, 'Puesta en marcha', `Carpeta ${eq.carpeta} · ${eq.nombre}`, null);
+  guardar(); cerrarModal(); renderSide(); render();
+  toast('✓ Slot promovido a equipo activo');
+}
+
+// ========== PENDIENTES ==========
+function abrirModalPendiente(eqUuid){
+  modal(`
+    <h3>Nuevo pendiente</h3>
+    <div><label>Descripción *</label><input id="pen-desc" placeholder="ej: Cotizar repuesto X"></div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>Asignado a</label>
+        <select id="pen-asig">${TECNICOS_OFICIALES.map(t=>`<option>${t}</option>`).join('')}</select>
+      </div>
+      <div><label>Fecha compromiso</label><input type="date" id="pen-fecha"></div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" onclick="guardarPendiente('${eqUuid}')">Crear pendiente</button>
+    </div>
+  `);
+}
+
+function guardarPendiente(eqUuid){
+  const desc = document.getElementById('pen-desc').value.trim();
+  if(!desc){ alert('Falta descripción'); return; }
+  STATE.pendientes.push({
+    uuid: uuid(), equipoUuid: eqUuid, descripcion: desc,
+    asignado: document.getElementById('pen-asig').value,
+    fechaCompromiso: document.getElementById('pen-fecha').value,
+    estado:'Abierto', creado: new Date().toISOString()
+  });
+  guardar(); cerrarModal(); render();
+  toast('✓ Pendiente creado');
+}
+
+function viewPendientes(){
+  const pend = (STATE.pendientes||[]).filter(p=>p.estado!=='Cerrado');
+  return `<div class="panel">
+    <h2>Pendientes abiertos (${pend.length})</h2>
+    ${pend.length===0
+      ? '<p class="empty">Sin pendientes abiertos.</p>'
+      : `<table><thead><tr><th>Descripción</th><th>Equipo</th><th>Asignado</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody>
+        ${pend.map(p=>{
+          const eq = STATE.equipos.find(e=>e.uuid===p.equipoUuid);
+          const venc = p.fechaCompromiso? (new Date(p.fechaCompromiso) < new Date(hoy())?'<span style="color:var(--bad);font-weight:600">vencido</span>':p.fechaCompromiso):'—';
+          return `<tr>
+            <td>${p.descripcion}</td>
+            <td>${eq?eq.nombre+' · '+(eq.serie||eq.inventario):'—'}</td>
+            <td>${p.asignado}</td>
+            <td>${venc}</td>
+            <td><span class="badge">${p.estado}</span></td>
+            <td><button onclick="cerrarPendiente('${p.uuid}')">Cerrar</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody></table>`
+    }
+  </div>`;
+}
+
+function cerrarPendiente(uuid){
+  const p = STATE.pendientes.find(x=>x.uuid===uuid);
+  if(p){ p.estado='Cerrado'; p.cerrado=new Date().toISOString(); guardar(); render(); toast('Pendiente cerrado'); }
+}
+
+// ========== REPORTES ==========
+function viewReportes(){
+  const m = mesActual(), a = anioActual();
+  const enST = STATE.equipos.filter(e=>e.estado==='ServicioTecnico');
+  const noOp = STATE.equipos.filter(e=>e.estado==='NoOperativo');
+  const conAlerta = STATE.equipos.filter(e=>{
+    const al = alertaTreinta(e); return al && al.vencida;
+  });
+  return `
+    <div class="panel">
+      <h2>Equipos en Servicio Técnico (${enST.length})</h2>
+      ${enST.length===0?'<p class="empty">Ninguno.</p>':listaEquipos(enST)}
+    </div>
+    <div class="panel">
+      <h2>Equipos No Operativos (${noOp.length})</h2>
+      ${noOp.length===0?'<p class="empty">Ninguno.</p>':listaEquipos(noOp)}
+    </div>
+    <div class="panel">
+      <h2>Equipos con alerta 30 días vencida (${conAlerta.length})</h2>
+      ${conAlerta.length===0?'<p class="empty">Ninguno.</p>':listaEquipos(conAlerta)}
+    </div>
+  `;
+}
+
+function listaEquipos(arr){
+  return `<table><thead><tr><th>Equipo</th><th>Serie</th><th>Servicio</th><th>Estado</th><th>Desde</th></tr></thead><tbody>
+    ${arr.map(e=>`<tr class="row-equipo" onclick="cambiarTab('inventario');selEquipo('${e.uuid}')">
+      <td>${e.nombre}</td><td>${e.serie||''}</td><td>${e.servicio||''}</td>
+      <td><span class="badge ${estadoClase(e.estado)}">${estadoLabel(e.estado)}</span></td>
+      <td>${(e.estadoDesde||'').slice(0,10)}</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ========== IMPRIMIR ==========
+function viewImprimir(){
+  return `
+    <div class="panel no-print">
+      <h2>Imprimir hojas de terreno</h2>
+      <p>Plantilla para entregar al técnico con las MPs del mes.</p>
+      <div class="row">
+        <select id="imp-tecnico">${TECNICOS_OFICIALES.map(t=>`<option>${t}</option>`).join('')}</select>
+        <select id="imp-mes">${MESES.map((mn,i)=>`<option value="${i+1}" ${i+1===mesActual()?'selected':''}>${mn}</option>`).join('')}</select>
+        <button class="primary" onclick="generarHojaTerreno()">Generar y previsualizar</button>
+        <button onclick="window.print()">🖨 Imprimir</button>
+      </div>
+    </div>
+    <div id="print-host"></div>
+  `;
+}
+
+function generarHojaTerreno(){
+  const tec = document.getElementById('imp-tecnico').value;
+  const mes = parseInt(document.getElementById('imp-mes').value);
+  const key = `${anioActual()}-${mes}`;
+  const asig = STATE.asignacionesMensuales[key]||{};
+  const equipos = STATE.equipos.filter(e=>{
+    if(!e.serie && !e.inventario) return false;
+    return (asig[e.serie]===tec || asig[e.inventario]===tec) ||
+           // si no hay asignación, mostrar los con X ese mes
+           (!Object.keys(asig).length && e.grilla?.[mes]==='X');
+  });
+  document.getElementById('print-host').innerHTML = `
+    <div class="print-sheet" style="background:white;padding:14mm 12mm;border:1px solid var(--line);max-width:216mm;margin:14px auto">
+      <h2 style="margin:0">PMP HHHA · Hoja de terreno</h2>
+      <p style="margin:4px 0"><strong>Técnico:</strong> ${tec} · <strong>Mes:</strong> ${MESES[mes-1]} ${anioActual()}</p>
+      <table style="margin-top:10px">
+        <thead><tr><th>#</th><th>Equipo</th><th>Serie</th><th>Inv.</th><th>Servicio</th><th>Resultado</th><th>Fecha</th><th>Firma</th></tr></thead>
+        <tbody>
+          ${equipos.length===0?'<tr><td colspan="8" style="text-align:center;color:#999">Sin asignación para este técnico/mes</td></tr>':equipos.map((e,i)=>`<tr><td>${i+1}</td><td>${e.nombre}</td><td>${e.serie||''}</td><td>${e.inventario||''}</td><td>${e.servicio||''}</td><td style="height:30px"></td><td></td><td></td></tr>`).join('')}
+        </tbody>
+      </table>
+      <div style="margin-top:30px;display:flex;justify-content:space-between">
+        <div>_______________________<br>Técnico</div>
+        <div>_______________________<br>Supervisor SEC</div>
+      </div>
+    </div>
+  `;
+}
+
+// ========== CARGAR MAESTRO ==========
+function cargarMaestro(){ document.getElementById('inp-maestro').click(); }
+
+function procesarMaestro(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try {
+      const wb = XLSX.read(e.target.result, {type:'array'});
+      const hojas = wb.SheetNames;
+      let importados=0, registrosImp=0;
+      // Buscar hoja PMP*
+      const hojaPMP = hojas.find(h=>/PMP/i.test(h)) || hojas[0];
+      const hojaReg = hojas.find(h=>/Registro/i.test(h));
+      const filas = XLSX.utils.sheet_to_json(wb.Sheets[hojaPMP], {defval:''});
+      const existentes = new Map();
+      STATE.equipos.forEach(e=>{
+        if(e.serie) existentes.set('s:'+normalizar(e.serie), e);
+        if(e.inventario) existentes.set('i:'+normalizar(e.inventario), e);
+      });
+      for(const row of filas){
+        const serie = (row['Serie']||row['Nº Serie']||row['N° Serie']||row['SERIE']||'').toString().trim();
+        const inv = (row['Inventario']||row['Nº Inventario']||row['INVENTARIO']||row['ID']||'').toString().trim();
+        const nombre = (row['Equipo']||row['Nombre']||'').toString().trim();
+        const fam = (row['Fam']||row['Familia']||'').toString().trim() || inferirFamilia(nombre);
+        const marca = (row['Marca']||'').toString().trim();
+        const modelo = (row['Modelo']||'').toString().trim();
+        const servicio = (row['Servicio']||row['SERVICIO']||'').toString().trim();
+        const carpeta = (row['Carpeta']||row['N° Carpeta']||row['Nº Carpeta']||'').toString().trim();
+        // R4: slot estricto - todos vacíos
+        const esSlot = !serie && !inv && !modelo && !marca;
+        let eq = existentes.get('s:'+normalizar(serie)) || existentes.get('i:'+normalizar(inv));
+        const grilla = {};
+        for(let m=1;m<=12;m++){
+          const k1 = MESES[m-1], k2 = MESES[m-1].toUpperCase();
+          const v = row[k1] ?? row[k2] ?? row[m.toString()] ?? '';
+          if(v) grilla[m] = v.toString().trim();
+        }
+        if(!eq){
+          eq = {
+            uuid: uuid(), id: carpeta||row['ID']||'', carpeta,
+            inventario:inv, serie, fam, nombre, marca, modelo,
+            servicio, ubicacion:(row['Ubicación']||'').toString(),
+            anio:(row['Año']||row['Año']||'').toString(),
+            estado: esSlot? null : 'Operativo',
+            estadoDesde: new Date().toISOString(),
+            grilla, historial:[], correctivos:[], eventos:[],
+            esSlot, frecuencia:'Semestral'
+          };
+          STATE.equipos.push(eq);
+          importados++;
+        } else {
+          // R4: slots preservan versión interna
+          if(!eq.esSlot){
+            eq.grilla = { ...grilla, ...(eq.grilla||{}) };
+            // preservar lo que está en grilla interna si difiere
+          }
+        }
+      }
+      // Importar Registro_MP-2026 (R13)
+      if(hojaReg){
+        const regs = XLSX.utils.sheet_to_json(wb.Sheets[hojaReg], {defval:''});
+        for(const row of regs){
+          const serie = (row['Serie']||'').toString().trim();
+          const inv = (row['Inventario']||'').toString().trim();
+          const eq = existentes.get('s:'+normalizar(serie)) || existentes.get('i:'+normalizar(inv));
+          if(!eq) continue;
+          for(let m=1;m<=12;m++){
+            const res = (row[`Resultado_${MESES[m-1]}`]||row[`${MESES[m-1]} Res`]||row[`Res_${MESES[m-1]}`]||'').toString().trim();
+            if(!res) continue;
+            // Normalizar
+            let r = res.toUpperCase();
+            if(r==='SI'||r==='Si') r='SI';
+            // Si ya existe registro manual, no sobreescribir (R13)
+            const yaExiste = (eq.historial||[]).some(x=>x.mes===m && !x.fuente);
+            if(yaExiste) continue;
+            eq.historial = eq.historial || [];
+            eq.historial.push({
+              uuid:uuid(), fecha:'', mes:m, anio:anioActual(),
+              resultado:r, ejecutor:'', obs:'',
+              fuente:'maestro', ts:new Date().toISOString()
+            });
+            registrosImp++;
+          }
+        }
+      }
+      STATE.sesion.archivoCargado = file.name;
+      STATE.sesion.fechaCarga = new Date().toISOString();
+      guardar();
+      UI.tab='dashboard';
+      render();
+      toast(`✓ ${importados} equipos importados${registrosImp?', '+registrosImp+' registros desde Registro_MP':''}`);
+    } catch(err){
+      console.error(err);
+      alert('Error al leer el Excel: '+err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  ev.target.value='';
+}
+
+// ========== BACKUP ==========
+function exportarBackup(){
+  const stamp = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  const blob = new Blob([JSON.stringify(STATE,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pmp_backup_${stamp}.json`;
+  a.click();
+  toast('✓ Backup descargado');
+}
+
+function importarBackup(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = e=>{
+    try {
+      const data = JSON.parse(e.target.result);
+      if(!confirm(`Importar backup con ${data.equipos?.length||0} equipos? Esto reemplaza el estado actual.`)) return;
+      STATE = data;
+      guardar(); render();
+      toast('✓ Backup importado');
+    } catch(err){ alert('Backup inválido: '+err.message); }
+  };
+  r.readAsText(f);
+  ev.target.value='';
+}
+
+// ========== DEMO ==========
+function cargarDemo(){
+  if(STATE.equipos.length>0){
+    if(!confirm('Ya hay equipos cargados. ¿Reemplazar por datos demo?')) return;
+    STATE.equipos = [];
+  }
+  const demos = [
+    { nombre:'Monitor Multiparámetros', fam:'Monitores', serie:'MX-115361', inventario:'2-115361', marca:'Philips', modelo:'IntelliVue MX450', servicio:'UCI Adulto', carpeta:'C-001'},
+    { nombre:'Ventilador Mecánico', fam:'Ventiladores', serie:'VE-22045', inventario:'2-22045', marca:'Hamilton', modelo:'C3', servicio:'Intermedio Adulto', carpeta:'C-002'},
+    { nombre:'Desfibrilador', fam:'Desfibriladores', serie:'DF-7788', inventario:'2-7788', marca:'Zoll', modelo:'R Series', servicio:'Urgencia Adulto', carpeta:'C-003'},
+    { nombre:'Incubadora Neonatal', fam:'Incubadoras', serie:'IN-3344', inventario:'2-3344', marca:'Drager', modelo:'Caleo', servicio:'Neonatología', carpeta:'C-004'},
+    { nombre:'Máquina de Anestesia', fam:'M. Anestesia', serie:'AN-9911', inventario:'2-9911', marca:'GE', modelo:'Aisys CS2', servicio:'Pabellón Quirúrgico', carpeta:'C-005'},
+    { nombre:'Máquina de Diálisis', fam:'Máquina de Diálisis', serie:'DI-5566', inventario:'2-5566', marca:'Fresenius', modelo:'4008S', servicio:'Hemodiálisis', carpeta:'C-006'},
+    { nombre:'Monitor Multiparámetros', fam:'Monitores', serie:'MX-133064', inventario:'2-133064', marca:'Philips', modelo:'IntelliVue MX400', servicio:'UCI Adulto', carpeta:'C-007'},
+    { nombre:'DEA', fam:'Desfibriladores', serie:'DEA-1100', inventario:'2-1100', marca:'Philips', modelo:'HeartStart', servicio:'Pasillo central', carpeta:'C-008'},
+    { nombre:'(Disponible)', fam:'', serie:'', inventario:'', marca:'', modelo:'', servicio:'', carpeta:'C-009', esSlot:true},
+    { nombre:'(Disponible)', fam:'', serie:'', inventario:'', marca:'', modelo:'', servicio:'', carpeta:'C-010', esSlot:true}
+  ];
+  demos.forEach((d,i)=>{
+    const grilla = {};
+    if(!d.esSlot){
+      if(d.fam==='Incubadoras'){ [3,6,9,12].forEach(m=>grilla[m]='X'); }
+      else { [3,9].forEach(m=>grilla[m]='X'); } // semestral
+    }
+    STATE.equipos.push({
+      uuid: uuid(),
+      id: d.carpeta, carpeta: d.carpeta,
+      inventario: d.inventario, serie: d.serie, fam: d.fam, nombre: d.nombre,
+      marca: d.marca, modelo: d.modelo, servicio: d.servicio,
+      ubicacion: d.servicio, anio: '2018',
+      estado: d.esSlot? null : 'Operativo',
+      estadoDesde: new Date().toISOString(),
+      grilla, historial:[], correctivos:[], eventos:[],
+      esSlot: !!d.esSlot, frecuencia:'Semestral'
+    });
+  });
+  // Asignación demo del mes actual
+  const key = `${anioActual()}-${mesActual()}`;
+  STATE.asignacionesMensuales[key] = {};
+  STATE.equipos.filter(e=>!e.esSlot).forEach((e,i)=>{
+    STATE.asignacionesMensuales[key][e.serie] = TECNICOS_OFICIALES[i % (TECNICOS_OFICIALES.length-1)];
+  });
+  guardar();
+  render();
+  toast('✓ Datos demo cargados (10 equipos)');
+}
+
+// ========== INIT ==========
+cargar();
+render();
+
+// Atajo: Escape cierra modales
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') cerrarModal();
+});
+
+</script>
+</body>
+</html>
