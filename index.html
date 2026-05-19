@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>PMP HHHA — Sistema de Gestión</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <strong>PMP HHHA</strong>
+    <span class="sub">Subdepartamento Equipamiento Clínico</span>
+  </div>
+  <nav id="nav">
+    <a href="#/inventario" data-route="inventario">Inventario</a>
+    <a href="#/dashboard" data-route="dashboard">Dashboard</a>
+    <a href="#/pendientes" data-route="pendientes">Pendientes</a>
+    <a href="#/asignacion" data-route="asignacion">Asignación</a>
+    <a href="#/contactos" data-route="contactos">Contactos</a>
+    <a href="#/reportes" data-route="reportes">Reportes</a>
+  </nav>
+  <div class="actions">
+    <button id="btnLoadMaster" title="Cargar archivo maestro (.xlsx)">Cargar maestro</button>
+    <button id="btnExportState" title="Exportar respaldo de estado">Respaldo</button>
+    <button id="btnImportState" title="Importar respaldo de estado">Importar</button>
+    <button id="btnWipe" class="danger" title="Borrar todos los datos">Borrar todo</button>
+    <button id="btnRec" class="rec" title="Grabar sesión">● REC</button>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<div id="toast"></div>
+
+<!-- Modal genérico -->
+<div id="modal-backdrop" class="hidden">
+  <div id="modal">
+    <header><span id="modal-title"></span><button id="modal-close">×</button></header>
+    <div id="modal-body"></div>
+    <footer id="modal-footer"></footer>
+  </div>
+</div>
+
+<input type="file" id="filePickerMaster" accept=".xlsx" style="display:none">
+<input type="file" id="filePickerState" accept=".json" style="display:none">
+
+<script src="xlsxlite.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
